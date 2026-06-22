@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>文件共享平台</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+      min-height: 100vh;
+      color: #fff;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 30px 20px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 40px;
+    }
+
+    header h1 {
+      font-size: 2.2rem;
+      background: linear-gradient(90deg, #00d2ff, #3a7bd5);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+
+    header p { color: #aaa; font-size: 0.95rem; }
+
+    .upload-zone {
+      background: rgba(255,255,255,0.05);
+      border: 2px dashed rgba(255,255,255,0.2);
+      border-radius: 16px;
+      padding: 50px 30px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.3s;
+      margin-bottom: 40px;
+      position: relative;
+    }
+
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: #3a7bd5;
+      background: rgba(58,123,213,0.1);
+    }
+
+    .upload-zone .icon { font-size: 3rem; margin-bottom: 12px; }
+    .upload-zone h3 { font-size: 1.2rem; margin-bottom: 8px; color: #ddd; }
+    .upload-zone p { color: #888; font-size: 0.85rem; }
+
+    #fileInput { display: none; }
+
+    .progress-bar-container {
+      display: none;
+      margin-top: 20px;
+      background: rgba(255,255,255,0.1);
+      border-radius: 8px;
+      overflow: hidden;
+      height: 8px;
+    }
+
+    .progress-bar {
+      height: 100%;
+      background: linear-gradient(90deg, #3a7bd5, #00d2ff);
+      width: 0%;
+      transition: width 0.3s;
+    }
+
+    .status { margin-top: 12px; font-size: 0.85rem; color: #aaa; }
+    .status.success { color: #4caf50; }
+    .status.error { color: #f44336; }
+
+    .section-title {
+      font-size: 1.3rem;
+      margin-bottom: 20px;
+      color: #ddd;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .filter-bar {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .filter-btn {
+      padding: 8px 16px;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.2);
+      background: transparent;
+      color: #ccc;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+
+    .filter-btn:hover, .filter-btn.active {
+      background: #3a7bd5;
+      border-color: #3a7bd5;
+      color: #fff;
+    }
+
+    .file-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .file-card {
+      background: rgba(255,255,255,0.06);
+      border-radius: 12px;
+      padding: 20px;
+      transition: all 0.2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .file-card:hover {
+      background: rgba(255,255,255,0.1);
+      transform: translateY(-2px);
+    }
+
+    .file-thumb {
+      height: 140px;
+      border-radius: 8px;
+      margin-bottom: 14px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.2);
+    }
+
+    .file-thumb img, .file-thumb video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .file-thumb .file-icon {
+      font-size: 3rem;
+      color: #555;
+    }
+
+    .file-name {
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .file-meta {
+      font-size: 0.78rem;
+      color: #888;
+      margin-bottom: 12px;
+    }
+
+    .file-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn {
+      padding: 7px 14px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.8rem;
+      transition: all 0.2s;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-primary { background: #3a7bd5; color: #fff; }
+    .btn-primary:hover { background: #2e6bc4; }
+    .btn-danger { background: rgba(244,67,54,0.2); color: #f44336; }
+    .btn-danger:hover { background: rgba(244,67,54,0.4); }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+      color: #666;
+    }
+
+    .empty-state .icon { font-size: 4rem; margin-bottom: 16px; }
+
+    .preview-modal {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(0,0,0,0.9);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .preview-modal.show { display: flex; }
+
+    .preview-content {
+      max-width: 90%;
+      max-height: 90%;
+      position: relative;
+    }
+
+    .preview-content img, .preview-content video {
+      max-width: 100%;
+      max-height: 85vh;
+      border-radius: 8px;
+    }
+
+    .preview-content .close-btn {
+      position: absolute;
+      top: -12px; right: -12px;
+      width: 36px; height: 36px;
+      background: #f44336;
+      border: none;
+      border-radius: 50%;
+      color: #fff;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    @media (max-width: 600px) {
+      header h1 { font-size: 1.6rem; }
+      .upload-zone { padding: 30px 16px; }
+      .file-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>文件共享平台</h1>
+      <p>上传文件，与其他访客共享</p>
+    </header>
+
+    <div class="upload-zone" id="uploadZone">
+      <div class="icon">📁</div>
+      <h3>拖拽文件到此处，或点击选择文件</h3>
+      <p>支持图片、视频、音频、文档、压缩包等，最大 100MB</p>
+      <input type="file" id="fileInput" multiple>
+      <div class="progress-bar-container" id="progressContainer">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <div class="status" id="status"></div>
+    </div>
+
+    <h2 class="section-title">📁 所有文件</h2>
+    <div class="filter-bar">
+      <button class="filter-btn active" data-filter="all">全部</button>
+      <button class="filter-btn" data-filter="image">图片</button>
+      <button class="filter-btn" data-filter="video">视频</button>
+      <button class="filter-btn" data-filter="audio">音频</button>
+      <button class="filter-btn" data-filter="document">文档</button>
+      <button class="filter-btn" data-filter="other">其他</button>
+    </div>
+
+    <div class="file-grid" id="fileGrid"></div>
+    <div class="empty-state" id="emptyState">
+      <div class="icon">📭</div>
+      <p>还没有文件，快来上传第一个吧！</p>
+    </div>
+  </div>
+
+  <div class="preview-modal" id="previewModal">
+    <div class="preview-content" id="previewContent">
+      <button class="close-btn" id="closePreview">✕</button>
+    </div>
+  </div>
+
+  <script>
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput = document.getElementById('fileInput');
+    const fileGrid = document.getElementById('fileGrid');
+    const emptyState = document.getElementById('emptyState');
+    const status = document.getElementById('status');
+    const progressContainer = document.getElementById('progressContainer');
+    const progressBar = document.getElementById('progressBar');
+    const previewModal = document.getElementById('previewModal');
+    const previewContent = document.getElementById('previewContent');
+    const closePreview = document.getElementById('closePreview');
+
+    let allFiles = [];
+    let currentFilter = 'all';
+
+    uploadZone.addEventListener('click', () => fileInput.click());
+
+    uploadZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      uploadZone.classList.add('dragover');
+    });
+
+    uploadZone.addEventListener('dragleave', () => {
+      uploadZone.classList.remove('dragover');
+    });
+
+    uploadZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      uploadZone.classList.remove('dragover');
+      handleFiles(e.dataTransfer.files);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      handleFiles(e.target.files);
+    });
+
+    async function handleFiles(files) {
+      for (const file of files) {
+        await uploadFile(file);
+      }
+      loadFiles();
+    }
+
+    function uploadFile(file) {
+      return new Promise((resolve) => {
+        const formData = new FormData();
+        formData.append('file', file);
+
+        const xhr = new XMLHttpRequest();
+        progressContainer.style.display = 'block';
+        status.textContent = `正在上传: ${file.name}`;
+        status.className = 'status';
+
+        xhr.upload.addEventListener('progress', (e) => {
+          if (e.lengthComputable) {
+            const pct = Math.round((e.loaded / e.total) * 100);
+            progressBar.style.width = pct + '%';
+          }
+        });
+
+        xhr.addEventListener('load', () => {
+          if (xhr.status === 200) {
+            status.textContent = `${file.name} 上传成功！`;
+            status.className = 'status success';
+          } else {
+            status.textContent = `上传失败: ${file.name}`;
+            status.className = 'status error';
+          }
+          progressBar.style.width = '0%';
+          progressContainer.style.display = 'none';
+          setTimeout(() => { status.textContent = ''; }, 3000);
+          resolve();
+        });
+
+        xhr.addEventListener('error', () => {
+          status.textContent = '上传出错';
+          status.className = 'status error';
+          progressContainer.style.display = 'none';
+          resolve();
+        });
+
+        xhr.open('POST', '/upload');
+        xhr.send(formData);
+      });
+    }
+
+    async function loadFiles() {
+      const res = await fetch('/files');
+      allFiles = await res.json();
+      renderFiles();
+    }
+
+    function renderFiles() {
+      const filtered = currentFilter === 'all'
+        ? allFiles
+        : allFiles.filter(f => getCategory(f.mimetype) === currentFilter);
+
+      fileGrid.innerHTML = '';
+      emptyState.style.display = filtered.length === 0 ? 'block' : 'none';
+
+      filtered.forEach(file => {
+        const card = document.createElement('div');
+        card.className = 'file-card';
+        card.innerHTML = `
+          <div class="file-thumb">${getThumb(file)}</div>
+          <div class="file-name" title="${file.originalName}">${file.originalName}</div>
+          <div class="file-meta">${formatSize(file.size)} · ${formatDate(file.uploadTime)}</div>
+          <div class="file-actions">
+            <a class="btn btn-primary" href="/uploads/${file.filename}" download="${file.originalName}">⬇ 下载</a>
+            <button class="btn btn-primary" onclick="previewFile('${file.id}')">👁 预览</button>
+            <button class="btn btn-danger" onclick="deleteFile('${file.id}')">🗑 删除</button>
+          </div>
+        `;
+        fileGrid.appendChild(card);
+      });
+    }
+
+    function getCategory(mime) {
+      if (!mime) return 'other';
+      if (mime.startsWith('image/')) return 'image';
+      if (mime.startsWith('video/')) return 'video';
+      if (mime.startsWith('audio/')) return 'audio';
+      if (/pdf|document|text|word|excel|powerpoint/.test(mime)) return 'document';
+      return 'other';
+    }
+
+    function getThumb(file) {
+      const mime = file.mimetype || '';
+      if (mime.startsWith('image/')) {
+        return `<img src="/uploads/${file.filename}" alt="${file.originalName}">`;
+      }
+      if (mime.startsWith('video/')) {
+        return `<video src="/uploads/${file.filename}" muted></video>`;
+      }
+      if (mime.startsWith('audio/')) return '<div class="file-icon">🎵</div>';
+      if (/pdf/.test(mime)) return '<div class="file-icon">📄</div>';
+      if (/zip|rar/.test(mime)) return '<div class="file-icon">📦</div>';
+      if (/text/.test(mime)) return '<div class="file-icon">📝</div>';
+      return '<div class="file-icon">📁</div>';
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function formatDate(iso) {
+      return new Date(iso).toLocaleString('zh-CN');
+    }
+
+    async function deleteFile(id) {
+      if (!confirm('确定删除这个文件？')) return;
+      await fetch(`/files/${id}`, { method: 'DELETE' });
+      loadFiles();
+    }
+
+    async function previewFile(id) {
+      const res = await fetch(`/files/${id}`);
+      const file = await res.json();
+      const mime = file.mimetype || '';
+      let html = '';
+
+      if (mime.startsWith('image/')) {
+        html = `<img src="/uploads/${file.filename}" alt="${file.originalName}">`;
+      } else if (mime.startsWith('video/')) {
+        html = `<video src="/uploads/${file.filename}" controls autoplay style="max-width:100%;max-height:85vh;border-radius:8px;"></video>`;
+      } else if (mime.startsWith('audio/')) {
+        html = `<div style="padding:40px;background:#222;border-radius:12px;text-align:center;">
+          <div style="font-size:4rem;margin-bottom:20px;">🎵</div>
+          <p style="margin-bottom:16px;color:#aaa;">${file.originalName}</p>
+          <audio src="/uploads/${file.filename}" controls autoplay style="width:100%;"></audio>
+        </div>`;
+      } else {
+        html = `<div style="padding:40px;background:#222;border-radius:12px;text-align:center;">
+          <div style="font-size:4rem;margin-bottom:20px;">📄</div>
+          <p style="margin-bottom:20px;color:#aaa;">${file.originalName}</p>
+          <a class="btn btn-primary" href="/uploads/${file.filename}" download="${file.originalName}" style="padding:12px 24px;font-size:1rem;">⬇ 下载文件</a>
+        </div>`;
+      }
+
+      previewContent.innerHTML = `<button class="close-btn" id="closePreview">✕</button>` + html;
+      previewModal.classList.add('show');
+      document.getElementById('closePreview').addEventListener('click', closePreviewFn);
+    }
+
+    function closePreviewFn() {
+      previewModal.classList.remove('show');
+    }
+
+    previewModal.addEventListener('click', (e) => {
+      if (e.target === previewModal) closePreviewFn();
+    });
+
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelector('.filter-btn.active').classList.remove('active');
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        renderFiles();
+      });
+    });
+
+    loadFiles();
+  </script>
+</body>
+</html>
